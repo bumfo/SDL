@@ -1727,6 +1727,15 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
     //  event for the background window, this just makes sure the button is reported at the
     //  correct position in its own event.
     if (focus && ([theEvent window] == ((__bridge SDL_CocoaWindowData *)focus->internal).nswindow)) {
+        // A queued press or release can have a different location than
+        // the last motion event, especially when the event pump is delayed.
+        if (!mouse->relative_mode &&
+            (button == SDL_BUTTON_LEFT || button == SDL_BUTTON_RIGHT || button == SDL_BUTTON_MIDDLE)) {
+            const NSPoint point = [theEvent locationInWindow];
+            SDL_SendMouseMotion(Cocoa_GetEventTimestamp([theEvent timestamp]), window, mouseID,
+                                false, (float)point.x, (float)(window->h - point.y));
+        }
+
         //SDL_SendMouseButtonClicks(Cocoa_GetEventTimestamp([theEvent timestamp]), window, mouseID, button, down, clicks);
         SDL_SendMouseButton(Cocoa_GetEventTimestamp([theEvent timestamp]), window, mouseID, button, down);
     } else {
@@ -1910,7 +1919,13 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
     // values at the top of the screen. The global mouse position query is still correct, so we'll fall
     // back to that until this is fixed by Apple. Mouse button events are interestingly not affected.
     if (@available(macOS 26.0, *)) {
-        if ([_data.listener isInFullscreenSpace]) {
+        // Preserve the path of an absolute drag. Polling the same live cursor
+        // position for several queued samples loses turns and round trips.
+        const NSEventType dragType = [theEvent type];
+        const bool buttonDrag = dragType == NSEventTypeLeftMouseDragged ||
+                                dragType == NSEventTypeRightMouseDragged ||
+                                (dragType == NSEventTypeOtherMouseDragged && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_MMASK));
+        if ([_data.listener isInFullscreenSpace] && !buttonDrag) {
             int posx = 0, posy = 0;
             SDL_GetWindowPosition(window, &posx, &posy);
             SDL_GetGlobalMouseState(&x, &y);

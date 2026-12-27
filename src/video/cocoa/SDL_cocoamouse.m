@@ -533,7 +533,17 @@ void Cocoa_HandleMouseEvent(SDL_VideoDevice *_this, NSEvent *event)
     } else {
         if ([event window] != NULL) {
             Cocoa_MouseFocus = [event window];
-            Cocoa_ReconcileButtonState(event);
+            // The live button state can run ahead of queued events. Let the window
+            // listener dispatch absolute drags and releases in order before trying
+            // to recover a missed release on a subsequent move or re-entry.
+            const bool queuedButton =
+                event_type == NSEventTypeLeftMouseDragged || event_type == NSEventTypeLeftMouseUp ||
+                event_type == NSEventTypeRightMouseDragged || event_type == NSEventTypeRightMouseUp ||
+                ((event_type == NSEventTypeOtherMouseDragged || event_type == NSEventTypeOtherMouseUp) &&
+                 (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_MMASK));
+            if (!queuedButton || SDL_GetMouse()->relative_mode) {
+                Cocoa_ReconcileButtonState(event);
+            }
         }
     }
 
