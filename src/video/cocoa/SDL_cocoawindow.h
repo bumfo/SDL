@@ -52,6 +52,7 @@ typedef enum
     BOOL wasCtrlLeft;
     BOOL wasVisible;
     BOOL isFullscreenSpace;
+    BOOL useFullscreenMouseFallback;
     BOOL inFullscreenTransition;
     PendingWindowOperation pendingWindowOperation;
     BOOL isMoving;

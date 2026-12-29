@@ -818,6 +818,7 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
     wasCtrlLeft = NO;
     wasVisible = [window isVisible];
     isFullscreenSpace = NO;
+    useFullscreenMouseFallback = (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26);
     inFullscreenTransition = NO;
     pendingWindowOperation = PENDING_OPERATION_NONE;
     isMoving = NO;
@@ -1915,10 +1916,10 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
     x = point.x;
     y = (window->h - point.y);
 
-    // On macOS 26 if you move away from a space and then back, mouse motion events will have incorrect
-    // values at the top of the screen. The global mouse position query is still correct, so we'll fall
-    // back to that until this is fixed by Apple. Mouse button events are interestingly not affected.
-    if (@available(macOS 26.0, *)) {
+    // On macOS 26, switching Spaces can offset hover events near the top of
+    // a fullscreen window. On later releases always use the event location,
+    // even if the cached button state disagrees with a queued drag.
+    if (useFullscreenMouseFallback) {
         // Preserve the path of an absolute drag. Polling the same live cursor
         // position for several queued samples loses turns and round trips.
         const NSEventType dragType = [theEvent type];
